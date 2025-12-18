@@ -11,7 +11,6 @@ import {
   ChartOptions
 } from "chart.js";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { NetworkFlow } from "@/lib/mock-data";
 import { useMemo } from "react";
 import { format } from "date-fns";
 
@@ -25,14 +24,19 @@ ChartJS.register(
   Legend
 );
 
+interface Flow {
+  id: string;
+  timestamp: Date;
+  byte_count: number;
+  packet_count: number;
+}
+
 interface TrafficProps {
-  flows: NetworkFlow[];
+  flows: Flow[];
 }
 
 export function TrafficTimeSeries({ flows }: TrafficProps) {
-  // Aggregate flows by minute or second for the chart
   const chartData = useMemo(() => {
-    // Take last 30 flows for visibility
     const recentFlows = flows.slice(0, 30).reverse();
     
     return {
@@ -41,7 +45,7 @@ export function TrafficTimeSeries({ flows }: TrafficProps) {
         {
           label: "Byte Count",
           data: recentFlows.map(f => f.byte_count),
-          borderColor: "hsl(189, 94%, 43%)", // Cyan
+          borderColor: "hsl(189, 94%, 43%)",
           backgroundColor: "rgba(6, 182, 212, 0.5)",
           tension: 0.4,
           yAxisID: 'y',
@@ -49,7 +53,7 @@ export function TrafficTimeSeries({ flows }: TrafficProps) {
         {
           label: "Packet Count",
           data: recentFlows.map(f => f.packet_count),
-          borderColor: "hsl(142, 71%, 45%)", // Green
+          borderColor: "hsl(142, 71%, 45%)",
           backgroundColor: "rgba(34, 197, 94, 0.5)",
           tension: 0.4,
           yAxisID: 'y1',
