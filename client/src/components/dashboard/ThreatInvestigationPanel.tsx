@@ -2,13 +2,69 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ThreatAlert, remediationActions } from "@/lib/threat-data";
+import { executeAction } from "@/lib/api";
 import { AlertCircle, AlertTriangle, CheckCircle2, Clock, User, FileText, Play, Lock, HardDrive, Zap, Share2 } from "lucide-react";
 import { toast } from "sonner";
 
+interface ThreatAlertForPanel {
+  id: string;
+  timestamp: Date;
+  severity: "critical" | "high" | "medium" | "low";
+  type: string;
+  title: string;
+  description: string;
+  flowCount: number;
+  srcIp: string;
+  dstIp: string;
+  status: "new" | "acknowledged" | "investigating" | "resolved";
+  assignedTo?: string;
+  lastAction?: string;
+  attackPattern: string;
+  confidence: number;
+  relatedAlerts: string[];
+}
+
+const remediationActions = [
+  {
+    id: "action-block-ip",
+    title: "Block Source IP",
+    description: "Add source IP to firewall blocklist",
+    risk: "low",
+    estimatedTime: "2 minutes"
+  },
+  {
+    id: "action-isolate-host",
+    title: "Isolate Host from Network",
+    description: "Disconnect compromised host from network",
+    risk: "medium",
+    estimatedTime: "5 minutes"
+  },
+  {
+    id: "action-kill-process",
+    title: "Terminate Suspicious Process",
+    description: "Kill running process on affected host",
+    risk: "medium",
+    estimatedTime: "3 minutes"
+  },
+  {
+    id: "action-snapshot",
+    title: "Forensic Snapshot",
+    description: "Create memory dump for forensic analysis",
+    risk: "low",
+    estimatedTime: "10 minutes"
+  },
+  {
+    id: "action-escalate",
+    title: "Escalate to IR Team",
+    description: "Send to Incident Response team",
+    risk: "low",
+    estimatedTime: "1 minute"
+  },
+];
+
 interface InvestigationPanelProps {
-  alert: ThreatAlert;
-  onStatusChange: (newStatus: ThreatAlert["status"]) => void;
+  alert: ThreatAlertForPanel;
+  onStatusChange: (newStatus: ThreatAlertForPanel["status"]) => void;
   onAssign: (analyst: string) => void;
 }
 
@@ -20,15 +76,19 @@ export function ThreatInvestigationPanel({ alert, onStatusChange, onAssign }: In
     setExecuting(true);
     const action = remediationActions.find(a => a.id === actionId);
     
-    setTimeout(() => {
+    try {
+      await executeAction(alert.id, actionId, action?.title || "Action executed");
       setSelectedActions(prev => 
         prev.includes(actionId) ? prev.filter(a => a !== actionId) : [...prev, actionId]
       );
       toast.success(`Action executed: ${action?.title}`, {
         description: `Estimated time: ${action?.estimatedTime}`,
       });
+    } catch (error) {
+      toast.error("Failed to execute action");
+    } finally {
       setExecuting(false);
-    }, 1500);
+    }
   };
 
   const getSeverityColor = (severity: string) => {
@@ -111,7 +171,7 @@ export function ThreatInvestigationPanel({ alert, onStatusChange, onAssign }: In
               <FileText className="h-4 w-4" />
               Attack Pattern Analysis
             </div>
-            <p className="text-muted-foreground">{alert.attackPattern}</p>
+            <p className="text-muted-foreground">{alert.attackPattern || "Analysis pending..."}</p>
           </div>
 
           {alert.lastAction && (
@@ -123,7 +183,6 @@ export function ThreatInvestigationPanel({ alert, onStatusChange, onAssign }: In
         </CardContent>
       </Card>
 
-      {/* Status Actions */}
       <Card className="tech-card">
         <CardHeader>
           <CardTitle className="text-base">Alert Management</CardTitle>
@@ -158,7 +217,6 @@ export function ThreatInvestigationPanel({ alert, onStatusChange, onAssign }: In
         </CardContent>
       </Card>
 
-      {/* Remediation Actions */}
       <Card className="tech-card">
         <CardHeader>
           <CardTitle className="text-base">Remediation Actions</CardTitle>
