@@ -1,0 +1,336 @@
+You are an expert full‑stack engineer, data scientist, and cybersecurity architect.
+Build a complete, minimal but production‑style project called "SentinelX – Real-Time AI Network Threat Monitor" for a hackathon.
+The goal is to implement PS-005 Intelligent Threat Detection System: an intelligent, automated system that uses machine learning to analyze network traffic and identify emergent cyber threats in real-time, with a real-time analysis pipeline, low false-positive rate, and actionable alerts.​
+
+0. Tech stack constraints
+Use only free tools and libraries.
+
+Backend: Python 3 + FastAPI.
+
+ML: pandas + scikit-learn (IsolationForest for anomaly detection). PyOD is optional.
+
+Frontend: React (Vite or CRA) with TypeScript if convenient, plus react-chartjs-2 (Chart.js) for charts.
+
+No paid APIs. The app must run completely locally/offline once code is generated.
+
+1. Overall system behavior
+Build SentinelX as a simulated real-time network threat monitor:
+
+It ingests network flow records with fields:
+
+timestamp, src_ip, dst_ip, src_port, dst_port, protocol, packet_count, byte_count, duration.
+
+It uses an IsolationForest anomaly detection model trained only on normal traffic to detect anomalies.
+
+On top of the anomaly score, it uses rule-based logic to classify threats into:
+
+"Possible port scan"
+
+"Potential DDoS"
+
+"Suspicious data exfiltration"
+
+"Suspicious rare port"
+
+"Generic anomaly"
+
+It exposes a REST API the frontend can call to:
+
+Send flows for detection.
+
+Retrieve stats and recent alerts.
+
+A simulator script continuously sends new synthetic flows to mimic real-time traffic.
+
+A React dashboard visualizes flows, anomalies, and threat types.
+
+2. Project structure
+Design a clear folder structure, for example:
+
+backend/
+
+main.py (FastAPI app)
+
+ml_model.py (training + detect_anomalies)
+
+rules.py (rule-based threat classification)
+
+data_generator.py (synthetic data generator)
+
+requirements.txt
+
+frontend/
+
+Standard React/Vite or CRA structure
+
+Components: Dashboard, TrafficTimeSeries, AnomaliesByTypeChart, AlertsTable, etc.
+
+simulator/
+
+simulator.py (sends flows to backend /detect periodically)
+
+Output all relevant files with full code.
+
+3. Data generation (data_generator.py)
+Implement data_generator.py that:
+
+Uses pandas and numpy.
+
+Generates at least 10,000 synthetic network flows with columns:
+
+timestamp (within a single day; use pandas timestamps)
+
+src_ip, dst_ip as IPv4 strings
+
+src_port, dst_port (ints)
+
+protocol in {TCP, UDP}
+
+packet_count, byte_count, duration (positive numeric)
+
+label in {"normal", "attack"}
+
+Generate multiple traffic patterns:
+
+Normal traffic: random IPs/ports, moderate packet_count/byte_count/duration.
+
+Port scan: same src_ip to many dst_port with low byte_count and short duration.
+
+DDoS: many src_ip to one dst_ip with very high packet_count and byte_count.
+
+Data exfiltration: private src_ip to public dst_ip with very high byte_count and long duration.
+
+Save the resulting DataFrame as network_flows.csv in the backend directory.
+
+Provide a main block so it can be run with python data_generator.py.
+
+4. ML model training and inference (ml_model.py)
+Implement ml_model.py with:
+
+Imports: pandas, numpy, sklearn.ensemble.IsolationForest, sklearn.preprocessing, joblib.
+
+A function load_training_data(path: str) -> pd.DataFrame that loads network_flows.csv.
+
+A function preprocess(df: pd.DataFrame) -> (X: np.ndarray, fitted_preprocessor) that:
+
+Encodes protocol as integer (TCP=1, UDP=2, optionally ICMP=3 if present).
+
+Converts IPs to numeric features (for simplicity, use last octet or a simple hash).
+
+Uses numeric features: src_port, dst_port, packet_count, byte_count, duration, plus encoded IPs and protocol.
+
+Uses StandardScaler to normalize numeric features.
+
+A function train_and_save_model() that:
+
+Loads data.
+
+Filters rows where label == "normal".
+
+Preprocesses features.
+
+Trains an IsolationForest model (configure reasonable n_estimators and contamination).
+
+Saves both the model and preprocessing pipeline using joblib (e.g., sentinelx_model.joblib, sentinelx_preprocessor.joblib).
+
+A function load_model_and_preprocessor() that loads the saved objects.
+
+A function detect_anomalies(df_new: pd.DataFrame) -> pd.DataFrame that:
+
+Loads model and preprocessor.
+
+Applies preprocessing to df_new.
+
+Uses decision_function or score_samples to get an anomaly_score.
+
+Applies a threshold to set is_anomaly boolean.
+
+Returns a copy of df_new with added columns anomaly_score and is_anomaly.
+
+Include a if __name__ == "__main__": block that trains and saves the model when run.
+
+5. Rule-based threat classification (rules.py)
+Implement rules.py with a function:
+def classify_anomaly(flow: dict, anomaly_score: float) -> dict:
+Requirements:
+
+flow has keys: timestamp, src_ip, dst_ip, src_port, dst_port, protocol, packet_count, byte_count, duration.
+
+Use simple, understandable rules to assign:
+
+type: one of
+
+"Possible port scan"
+
+"Potential DDoS"
+
+"Suspicious data exfiltration"
+
+"Suspicious rare port"
+
+"Generic anomaly"
+
+severity: "low", "medium", "high"
+
+reason: short human-readable explanation string.
+
+Example rule ideas:
+
+Port scan: same src_ip hitting many distinct dst_port in a short window, low byte_count.
+
+DDoS: many flows to same dst_ip with very high packet_count or byte_count.
+
+Data exfiltration: large byte_count and long duration from private IP to public IP.
+
+Rare port: high dst_port not in common list (80, 443, 22, etc.) with non-trivial bytes.
+
+For simplicity, rules can consider single flow + anomaly_score; you may store some recent context in memory if needed.
+
+Return dict: { "type": str, "severity": str, "reason": str }.
+
+6. FastAPI backend (main.py)
+Implement main.py with a FastAPI app:
+
+Include CORS setup to allow requests from http://localhost:3000 or 5173 (React dev).
+
+Global in-memory storage for recent flows and stats (a simple list or deque).
+
+Endpoints:
+
+POST /detect
+
+Input: JSON list of flow objects with the fields defined above (without label).
+
+Convert to pandas DataFrame.
+
+Call detect_anomalies(df) from ml_model.
+
+For each record, if is_anomaly is True, call classify_anomaly(flow, anomaly_score).
+
+Append results to an in-memory list recent_flows.
+
+Return list of flows enriched with: anomaly_score, is_anomaly, type, severity, reason.
+
+GET /recent-flows
+
+Returns last N flows (e.g., 200) with all enriched fields, sorted by timestamp descending.
+
+GET /stats
+
+Returns aggregated stats:
+
+total_flows
+
+total_anomalies
+
+anomalies_by_type (dict)
+
+anomalies_by_severity (dict)
+
+optionally, a simple time series: counts per minute.
+
+Add a uvicorn run block or instructions to run with uvicorn main:app --reload.
+
+7. Simulator (simulator/simulator.py)
+Implement simulator.py that:
+
+Periodically (e.g., every 1–2 seconds) sends a batch of new synthetic flows to the backend POST /detect.
+
+You may:
+
+Reuse logic from data_generator.py to create flows on the fly.
+
+Or sample rows from network_flows.csv and slightly randomize them.
+
+Use requests library to call the API.
+
+Print simple logs like "Sent 50 flows, received X anomalies".
+
+8. React frontend (frontend/)
+Build a React app with the following:
+
+Homepage: SentinelX dashboard.
+
+Use a layout with:
+
+Top bar: title "SentinelX – Real-Time AI Network Threat Monitor".
+
+Top stats cards:
+
+Total Flows
+
+Total Anomalies
+
+High-Severity Alerts
+
+Middle:
+
+Line chart showing flows vs anomalies over time (using /stats time series).
+
+Bottom:
+
+Table of recent flows from /recent-flows.
+
+Use fetch or axios to call:
+
+GET /stats every few seconds (e.g., 3–5s).
+
+GET /recent-flows every few seconds.
+
+Components:
+
+StatsCards – displays aggregated numbers.
+
+TrafficTimeSeries – line chart using react-chartjs-2.
+
+AnomaliesByTypeChart – bar chart of anomalies by type.
+
+AlertsTable – table of recent flows, color-coded rows by severity:
+
+green for normal
+
+yellow for medium
+
+red for high
+
+Provide full React+TypeScript code:
+
+App.tsx
+
+components/StatsCards.tsx
+
+components/TrafficTimeSeries.tsx
+
+components/AnomaliesByTypeChart.tsx
+
+components/AlertsTable.tsx
+
+API helper file (e.g., api.ts).
+
+Use minimal but clean styling (Tailwind or simple CSS).
+
+Explain how to run: npm install, npm run dev.
+
+9. README and explanation (short)
+Provide a README.md outline that explains:
+
+The problem (traditional rule-based firewalls vs emergent threats).​
+
+The solution architecture: data generator, ML model, FastAPI backend, simulator, React dashboard.
+
+How to run the project locally (backend, training, simulator, frontend).
+
+How to demonstrate in a hackathon:
+
+Start backend and simulator.
+
+Open dashboard and show real-time alerts and charts.
+
+10. Output format
+Output the code file by file, with clear filenames before each code block.
+
+Ensure code is complete, consistent, and runnable with minimal edits.
+
+Avoid placeholders like "TODO"; write real working code.
+
+Build everything now according to these instructions.
