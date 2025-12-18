@@ -3,6 +3,7 @@ import { StatsCards } from "@/components/dashboard/StatsCards";
 import { TrafficTimeSeries } from "@/components/dashboard/TrafficTimeSeries";
 import { AnomaliesByTypeChart } from "@/components/dashboard/AnomaliesByTypeChart";
 import { AlertsTable } from "@/components/dashboard/AlertsTable";
+import { DashboardNav } from "@/components/dashboard/DashboardNav";
 import { Shield } from "lucide-react";
 
 export default function Dashboard() {
@@ -10,6 +11,8 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background p-6 font-sans">
+      <DashboardNav />
+      
       <div className="max-w-7xl mx-auto space-y-6">
         
         {/* Header */}
